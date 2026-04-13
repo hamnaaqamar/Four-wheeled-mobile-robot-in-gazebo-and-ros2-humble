@@ -1,0 +1,247 @@
+<?xml version="1.0"?>
+<!-- ############################################# -->
+<!-- 4-WHEELED DIFFERENTIAL DRIVE ROBOT FOR ROS 2 -->
+<!-- Converted for ROS 2 Humble + Ignition Gazebo  -->
+<!-- ############################################# -->
+
+<robot name="differential_drive_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ==================== PROPERTIES ==================== -->
+  <!-- Body dimensions -->
+  <xacro:property name="body_link_x_dim" value="1.0"/>
+  <xacro:property name="body_link_y_dim" value="0.6"/>
+  <xacro:property name="body_link_z_dim" value="0.3"/>
+
+  <!-- Wheel dimensions -->
+  <xacro:property name="wheel_link_radius" value="0.15"/>
+  <xacro:property name="wheel_link_length" value="0.1"/>
+  <xacro:property name="wheel_link_z_location" value="-0.1"/>
+
+  <!-- Caster wheel (for stability) -->
+  <xacro:property name="caster_radius" value="0.05"/>
+  <xacro:property name="caster_length" value="0.05"/>
+
+  <!-- Positions -->
+  <xacro:property name="wheel_joint_x_offset" value="0.35"/>
+  <xacro:property name="wheel_joint_y_offset" value="0.35"/>
+  <xacro:property name="caster_joint_x_offset" value="-0.4"/>
+  <xacro:property name="caster_joint_z_offset" value="-0.15"/>
+
+  <!-- Material density (kg/m^3 - Aluminum) -->
+  <xacro:property name="body_density" value="2710.0"/>
+  <xacro:property name="wheel_density" value="2710.0"/>
+
+  <!-- Pi constant -->
+  <xacro:property name="pi_const" value="3.14159265358979"/>
+
+  <!-- Mass calculations -->
+  <xacro:property name="body_mass" value="${body_density * body_link_x_dim * body_link_y_dim * body_link_z_dim}"/>
+  <xacro:property name="wheel_mass" value="${wheel_density * pi_const * wheel_link_radius * wheel_link_radius * wheel_link_length}"/>
+  <xacro:property name="caster_mass" value="0.1"/>
+
+  <!-- Inertia calculations (simplified - rectangular box) -->
+  <xacro:property name="body_ixx" value="${(1/12) * body_mass * (body_link_y_dim*body_link_y_dim + body_link_z_dim*body_link_z_dim)}"/>
+  <xacro:property name="body_iyy" value="${(1/12) * body_mass * (body_link_x_dim*body_link_x_dim + body_link_z_dim*body_link_z_dim)}"/>
+  <xacro:property name="body_izz" value="${(1/12) * body_mass * (body_link_x_dim*body_link_x_dim + body_link_y_dim*body_link_y_dim)}"/>
+
+  <!-- Wheel inertia (solid cylinder) -->
+  <xacro:property name="wheel_ixx" value="${(1/4) * wheel_mass * wheel_link_radius * wheel_link_radius + (1/12) * wheel_mass * wheel_link_length * wheel_link_length}"/>
+  <xacro:property name="wheel_iyy" value="${(1/4) * wheel_mass * wheel_link_radius * wheel_link_radius + (1/12) * wheel_mass * wheel_link_length * wheel_link_length}"/>
+  <xacro:property name="wheel_izz" value="${(1/2) * wheel_mass * wheel_link_radius * wheel_link_radius}"/>
+
+  <!-- ==================== MATERIALS ==================== -->
+  <material name="blue">
+    <color rgba="0 0 1 1"/>
+  </material>
+
+  <material name="black">
+    <color rgba="0 0 0 1"/>
+  </material>
+
+  <material name="gray">
+    <color rgba="0.5 0.5 0.5 1"/>
+  </material>
+
+  <material name="red">
+    <color rgba="1 0 0 1"/>
+  </material>
+
+  <!-- ==================== ROBOT BODY ==================== -->
+  <link name="chassis">
+    <visual>
+      <geometry>
+        <box size="${body_link_x_dim} ${body_link_y_dim} ${body_link_z_dim}"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="${body_link_x_dim} ${body_link_y_dim} ${body_link_z_dim}"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="${body_mass}"/>
+      <inertia ixx="${body_ixx}" ixy="0" ixz="0" iyy="${body_iyy}" iyz="0" izz="${body_izz}"/>
+    </inertial>
+  </link>
+
+  <!-- ==================== WHEEL MACRO ==================== -->
+  <xacro:macro name="wheel" params="name prefix parent x_offset y_offset z_offset">
+    <link name="${name}">
+      <visual>
+        <geometry>
+          <cylinder radius="${wheel_link_radius}" length="${wheel_link_length}"/>
+        </geometry>
+        <material name="black"/>
+        <origin xyz="0 0 0" rpy="${pi_const/2} 0 0"/>
+      </visual>
+      <collision>
+        <geometry>
+          <cylinder radius="${wheel_link_radius}" length="${wheel_link_length}"/>
+        </geometry>
+        <origin xyz="0 0 0" rpy="${pi_const/2} 0 0"/>
+      </collision>
+      <inertial>
+        <mass value="${wheel_mass}"/>
+        <inertia ixx="${wheel_ixx}" ixy="0" ixz="0" iyy="${wheel_iyy}" iyz="0" izz="${wheel_izz}"/>
+      </inertial>
+    </link>
+
+    <joint name="${prefix}_${name}_joint" type="continuous">
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+      <origin xyz="${x_offset} ${y_offset} ${z_offset}" rpy="${pi_const/2} 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="100" velocity="10"/>
+      <dynamics damping="0.1" friction="0.05"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ==================== CASTER WHEEL ==================== -->
+  <xacro:macro name="caster_wheel" params="name parent x_offset z_offset">
+    <link name="${name}">
+      <visual>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+        <material name="gray"/>
+      </visual>
+      <collision>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="${caster_mass}"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+      </inertial>
+    </link>
+
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+      <origin xyz="${x_offset} ${-body_link_y_dim/2 + 0.1} ${z_offset}" rpy="0 0 0"/>
+    </joint>
+
+    <joint name="${name}_2_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+      <origin xyz="${x_offset} ${body_link_y_dim/2 - 0.1} ${z_offset}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ==================== CREATE WHEELS ==================== -->
+  <!-- Left wheels -->
+  <xacro:wheel name="left_front_wheel" prefix="left_front" parent="chassis" 
+               x_offset="${wheel_joint_x_offset}" y_offset="${wheel_joint_y_offset}" z_offset="${wheel_link_z_location}"/>
+  
+  <xacro:wheel name="left_rear_wheel" prefix="left_rear" parent="chassis" 
+               x_offset="-${wheel_joint_x_offset}" y_offset="${wheel_joint_y_offset}" z_offset="${wheel_link_z_location}"/>
+
+  <!-- Right wheels -->
+  <xacro:wheel name="right_front_wheel" prefix="right_front" parent="chassis" 
+               x_offset="${wheel_joint_x_offset}" y_offset="-${wheel_joint_y_offset}" z_offset="${wheel_link_z_location}"/>
+  
+  <xacro:wheel name="right_rear_wheel" prefix="right_rear" parent="chassis" 
+               x_offset="-${wheel_joint_x_offset}" y_offset="-${wheel_joint_y_offset}" z_offset="${wheel_link_z_location}"/>
+
+  <!-- Caster wheels -->
+  <xacro:caster_wheel name="front_caster" parent="chassis" 
+                      x_offset="${caster_joint_x_offset}" z_offset="${caster_joint_z_offset}"/>
+
+  <!-- ==================== IGNITION GAZEBO CONFIGURATION ==================== -->
+  
+  <!-- Ignition Gazebo robot configuration -->
+  <gazebo>
+    <plugin filename="libignition-gazebo-diff-drive-system.so" 
+            name="ignition::gazebo::systems::DiffDrive">
+      <!-- Left and right joints (only one pair needed for diff drive) -->
+      <left_joint>left_front_left_front_wheel_joint</left_joint>
+      <left_joint>left_rear_left_rear_wheel_joint</left_joint>
+      <right_joint>right_front_right_front_wheel_joint</right_joint>
+      <right_joint>right_rear_right_rear_wheel_joint</right_joint>
+      
+      <!-- Wheel parameters -->
+      <wheel_separation>${2 * wheel_joint_y_offset}</wheel_separation>
+      <wheel_radius>${wheel_link_radius}</wheel_radius>
+      
+      <!-- Topic names -->
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      
+      <!-- Frame IDs -->
+      <frame_id>odom</frame_id>
+      <child_frame_id>chassis</child_frame_id>
+      
+      <!-- Other parameters -->
+      <odometry_publish_frequency>50</odometry_publish_frequency>
+      <tf_reliability>2</tf_reliability>
+    </plugin>
+    
+    <!-- Velocity controller for each wheel -->
+    <plugin filename="libignition-gazebo-velocity-control-system.so"
+            name="ignition::gazebo::systems::VelocityControl">
+      <joint_name>left_front_left_front_wheel_joint</joint_name>
+      <joint_name>left_rear_left_rear_wheel_joint</joint_name>
+      <joint_name>right_front_right_front_wheel_joint</joint_name>
+      <joint_name>right_rear_right_rear_wheel_joint</joint_name>
+      <topic>/cmd_vel</topic>
+    </plugin>
+    
+    <!-- ROS 2 bridge configuration -->
+    <plugin filename="libignition-gazebo-ros2-bridge-system.so"
+            name="ignition::gazebo::systems::Ros2Bridge">
+      <config>
+        <bridge>
+          <service>/world/empty/create</service>
+          <type>ignition.msgs.EntityFactory</type>
+        </bridge>
+      </config>
+    </plugin>
+  </gazebo>
+
+  <!-- Link-specific Gazebo tags -->
+  <gazebo reference="chassis">
+    <material>Gazebo/Blue</material>
+    <gravity>true</gravity>
+    <self_collide>false</self_collide>
+    <kinematic>false</kinematic>
+  </gazebo>
+
+  <gazebo reference="left_front_wheel">
+    <material>Gazebo/Black</material>
+  </gazebo>
+  
+  <gazebo reference="left_rear_wheel">
+    <material>Gazebo/Black</material>
+  </gazebo>
+  
+  <gazebo reference="right_front_wheel">
+    <material>Gazebo/Black</material>
+  </gazebo>
+  
+  <gazebo reference="right_rear_wheel">
+    <material>Gazebo/Black</material>
+  </gazebo>
+
+</robot>
